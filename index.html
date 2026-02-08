@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+
+  <title>Abastecimento Moto</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0b1220" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+  <style>
+    :root { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial; }
+    body { margin: 0; background: #0b1220; color: #e7eefc; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 16px; }
+    .card {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.25);
+      backdrop-filter: blur(10px);
+    }
+    h1 { margin: 0 0 12px; font-size: 22px; }
+    .grid { display: grid; gap: 12px; grid-template-columns: repeat(12, 1fr); }
+    .col-6 { grid-column: span 6; }
+    .col-4 { grid-column: span 4; }
+    .col-8 { grid-column: span 8; }
+    .col-12 { grid-column: span 12; }
+    @media (max-width: 720px) { .col-6, .col-4, .col-8 { grid-column: span 12; } }
+    label { display:block; font-size: 12px; opacity: .9; margin-bottom: 6px; }
+    input {
+      width: 100%; padding: 12px 12px; border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(0,0,0,0.25);
+      color: #e7eefc;
+      outline: none;
+    }
+    input:focus { border-color: rgba(120,180,255,0.8); box-shadow: 0 0 0 3px rgba(120,180,255,0.15); }
+    .row { display:flex; gap: 10px; flex-wrap: wrap; }
+    button {
+      padding: 12px 14px; border-radius: 12px; border: 0;
+      background: #3b82f6; color: white; font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary { background: rgba(255,255,255,0.12); }
+    button.danger { background: #ef4444; }
+    .metrics { display:grid; gap: 10px; grid-template-columns: repeat(12, 1fr); margin-top: 12px; }
+    .metric { grid-column: span 4; padding: 12px; border-radius: 14px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.10); }
+    .metric .k { font-size: 12px; opacity: .85; }
+    .metric .v { font-size: 20px; font-weight: 700; margin-top: 4px; }
+    .hint { font-size: 12px; opacity: .85; margin-top: 8px; line-height: 1.35; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid rgba(255,255,255,0.10); text-align: left; font-size: 13px; }
+    th { font-size: 12px; opacity: .9; }
+    .pill {
+      display:inline-block; padding: 4px 8px; border-radius: 999px;
+      background: rgba(59,130,246,0.18); border: 1px solid rgba(59,130,246,0.35);
+      font-size: 12px;
+    }
+    .muted { opacity: .85; }
+    .right { text-align:right; }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Abastecimento Moto</h1>
+
+      <div class="grid">
+        <div class="col-6">
+          <label>Valor pago (R$)</label>
+          <input id="valorPago" inputmode="decimal" placeholder="Ex: 50,00" />
+        </div>
+
+        <div class="col-6">
+          <label>Preço do litro (R$/L)</label>
+          <input id="valorLitro" inputmode="decimal" placeholder="Ex: 5,79" />
+        </div>
+
+        <div class="col-6">
+          <label>Quantidade de litros (L)</label>
+          <input id="litros" inputmode="decimal" placeholder="Ex: 8,64" />
+          <div class="hint">Dica: se preencher <b>Valor pago</b> e <b>Preço do litro</b>, dá pra calcular os litros automaticamente.</div>
+        </div>
+
+        <div class="col-6">
+          <label>KM do hodômetro</label>
+          <input id="km" inputmode="decimal" placeholder="Ex: 12345" />
+          <div class="hint">A média (km/L) é calculada entre este abastecimento e o anterior.</div>
+        </div>
+
+        <div class="col-12 row">
+          <button id="btnSalvar">Salvar abastecimento</button>
+          <button class="secondary" id="btnAutoLitros">Calcular litros (R$ ÷ R$/L)</button>
+          <button class="secondary" id="btnExportar">Exportar CSV</button>
+          <button class="danger" id="btnLimpar">Apagar histórico</button>
+        </div>
+      </div>
+
+      <div class="metrics" id="metricas">
+        <div class="metric">
+          <div class="k">Última média (km/L)</div>
+          <div class="v" id="mKml">—</div>
+        </div>
+        <div class="metric">
+          <div class="k">Custo (R$/km)</div>
+          <div class="v" id="mRkm">—</div>
+        </div>
+        <div class="metric">
+          <div class="k">Autonomia estimada (km)</div>
+          <div class="v" id="mAut">—</div>
+        </div>
+      </div>
+
+      <div class="hint muted" id="status"></div>
+
+      <div style="margin-top:14px">
+        <div class="row" style="align-items:center; justify-content: space-between;">
+          <div><span class="pill">Histórico</span> <span class="muted" id="qtdRegistros"></span></div>
+          <div class="muted" style="font-size:12px">Mais recente → mais antigo</div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>KM</th>
+              <th class="right">Litros</th>
+              <th class="right">Pago</th>
+              <th class="right">R$/L</th>
+              <th class="right">Km rodados</th>
+              <th class="right">km/L</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Registrar Service Worker (offline / instalável)
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", async () => {
+        try {
+          await navigator.serviceWorker.register("./sw.js");
+        } catch (e) {
+          // Se falhar, o app ainda funciona online normalmente
+          console.warn("SW não registrado:", e);
+        }
+      });
+    }
+
+    const KEY = "abastecimentos_v1";
+    const el = (id) => document.getElementById(id);
+
+    const parseBR = (s) => {
+      if (s == null) return NaN;
+      const cleaned = String(s).trim().replace(/\./g, "").replace(",", ".");
+      return Number(cleaned);
+    };
+
+    const fmtBR = (n, dec = 2) => {
+      if (!Number.isFinite(n)) return "—";
+      return n.toLocaleString("pt-BR", { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    };
+
+    const load = () => {
+      try { return JSON.parse(localStorage.getItem(KEY) || "[]"); }
+      catch { return []; }
+    };
+
+    const saveAll = (arr) => localStorage.setItem(KEY, JSON.stringify(arr));
+
+    const calcDerived = (arr) => {
+      const sorted = [...arr].sort((a,b) => a.km - b.km);
+      for (let i = 0; i < sorted.length; i++) {
+        const cur = sorted[i];
+        const prev = sorted[i - 1];
+        cur.kmRodados = prev ? (cur.km - prev.km) : null;
+        cur.kml = (prev && cur.litros > 0) ? (cur.kmRodados / cur.litros) : null;
+        cur.rkm = (prev && cur.kmRodados > 0) ? (cur.pago / cur.kmRodados) : null;
+      }
+      return sorted.sort((a,b) => b.ts - a.ts);
+    };
+
+    const setStatus = (msg) => { el("status").textContent = msg || ""; };
+
+    const render = () => {
+      let data = calcDerived(load());
+      el("qtdRegistros").textContent = `(${data.length} registros)`;
+
+      const withKml = data.find(x => Number.isFinite(x.kml));
+      el("mKml").textContent = withKml ? fmtBR(withKml.kml, 2) : "—";
+
+      const withRkm = data.find(x => Number.isFinite(x.rkm));
+      el("mRkm").textContent = withRkm ? `R$ ${fmtBR(withRkm.rkm, 3)}` : "—";
+
+      el("mAut").textContent = (withKml && Number.isFinite(withKml.litros))
+        ? fmtBR(withKml.kml * withKml.litros, 0)
+        : "—";
+
+      const tbody = el("tbody");
+      tbody.innerHTML = "";
+
+      data.forEach((x) => {
+        const tr = document.createElement("tr");
+        const dt = new Date(x.ts).toLocaleString("pt-BR");
+
+        tr.innerHTML = `
+          <td>${dt}</td>
+          <td>${fmtBR(x.km, 0)}</td>
+          <td class="right">${fmtBR(x.litros, 2)}</td>
+          <td class="right">R$ ${fmtBR(x.pago, 2)}</td>
+          <td class="right">R$ ${fmtBR(x.precoLitro, 2)}</td>
+          <td class="right">${x.kmRodados == null ? "—" : fmtBR(x.kmRodados, 0)}</td>
+          <td class="right">${x.kml == null ? "—" : fmtBR(x.kml, 2)}</td>
+          <td class="right"><button class="secondary" data-del="${x.id}">Excluir</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      tbody.querySelectorAll("button[data-del]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.getAttribute("data-del");
+          const arr = load().filter(x => String(x.id) !== String(id));
+          saveAll(arr);
+          setStatus("Registro excluído.");
+          render();
+        });
+      });
+    };
+
+    const autoLitros = () => {
+      const pago = parseBR(el("valorPago").value);
+      const pl = parseBR(el("valorLitro").value);
+      if (!(pago > 0 && pl > 0)) {
+        setStatus("Preencha Valor pago e Preço do litro para calcular os litros.");
+        return;
+      }
+      el("litros").value = fmtBR(pago / pl, 2);
+      setStatus("Litros calculados automaticamente.");
+    };
+
+    const add = () => {
+      const pago = parseBR(el("valorPago").value);
+      const precoLitro = parseBR(el("valorLitro").value);
+      const litros = parseBR(el("litros").value);
+      const km = parseBR(el("km").value);
+
+      if (!(pago > 0) || !(precoLitro > 0) || !(litros > 0) || !(km >= 0)) {
+        setStatus("Preencha todos os campos com valores válidos (maiores que zero).");
+        return;
+      }
+
+      const arr = load();
+      if (arr.length > 0) {
+        const maxKm = Math.max(...arr.map(x => x.km));
+        if (km < maxKm) {
+          setStatus(`Atenção: KM menor que o maior do histórico (${fmtBR(maxKm,0)}). Pode bagunçar o km/L.`);
+        }
+      }
+
+      const item = {
+        id: crypto?.randomUUID?.() || String(Date.now()) + "_" + Math.random().toString(16).slice(2),
+        ts: Date.now(),
+        pago,
+        precoLitro,
+        litros,
+        km
+      };
+
+      arr.push(item);
+      saveAll(arr);
+
+      el("valorPago").value = "";
+      el("litros").value = "";
+      el("km").value = "";
+
+      setStatus("Abastecimento salvo.");
+      render();
+    };
+
+    const exportCSV = () => {
+      const data = calcDerived(load()).slice().sort((a,b) => a.ts - b.ts);
+      if (data.length === 0) { setStatus("Nada para exportar."); return; }
+
+      const header = ["data_hora","km","litros","valor_pago","preco_litro","km_rodados","km_por_litro","rs_por_km"];
+      const rows = data.map(x => {
+        const dt = new Date(x.ts).toISOString();
+        return [dt, x.km, x.litros, x.pago, x.precoLitro, x.kmRodados ?? "", x.kml ?? "", x.rkm ?? ""].join(",");
+      });
+      const csv = [header.join(","), ...rows].join("\n");
+
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = "abastecimentos.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+
+      setStatus("CSV exportado.");
+    };
+
+    const clearAll = () => {
+      if (!confirm("Tem certeza que deseja apagar TODO o histórico?")) return;
+      localStorage.removeItem(KEY);
+      setStatus("Histórico apagado.");
+      render();
+    };
+
+    el("btnSalvar").addEventListener("click", add);
+    el("btnAutoLitros").addEventListener("click", autoLitros);
+    el("btnExportar").addEventListener("click", exportCSV);
+    el("btnLimpar").addEventListener("click", clearAll);
+
+    render();
+  </script>
+</body>
+</html>
